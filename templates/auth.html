@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Create account' if mode=='register' else 'Log in' }} — Velora{% endblock %}
+{% block content %}
+<section class="auth-wrap"><div class="auth-side"><div class="eyebrow">WELCOME TO VELORA</div><h1>{{ 'Your next journey starts here.' if mode=='register' else 'Good to have you back.' }}</h1><p>One place to discover, book and manage your next ride.</p><div class="auth-decoration">V<span>R</span></div></div><div class="auth-card"><div class="eyebrow">{{ 'CREATE YOUR ACCOUNT' if mode=='register' else 'MEMBER ACCESS' }}</div><h2>{{ 'Get started.' if mode=='register' else 'Log in.' }}</h2><p>{{ 'Join Velora and find your next ride.' if mode=='register' else 'Enter your details to continue.' }}</p>
+<form method="post" class="stack-form">
+{% if mode=='register' %}<label>Full name<input name="name" required maxlength="100" placeholder="Your name"></label>{% endif %}
+<label>Email address<input type="email" name="email" required placeholder="you@example.com"></label>
+{% if mode=='register' %}<label>Phone number<input name="phone" placeholder="Optional"></label>{% endif %}
+<label>Password<input type="password" name="password" required minlength="6" placeholder="At least 6 characters"></label>
+<button class="btn btn-primary btn-wide">{{ 'Create account' if mode=='register' else 'Log in' }} ↗</button>
+</form><div class="auth-switch">{% if mode=='register' %}Already registered? <a href="{{ url_for('login') }}">Log in</a>{% else %}New to Velora? <a href="{{ url_for('register') }}">Create an account</a>{% endif %}</div></div></section>
+{% endblock %}
