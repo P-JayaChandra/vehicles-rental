@@ -160,3 +160,82 @@ def logout():
     session.clear()
     flash("You have been logged out.", "info")
     return redirect(url_for("index"))
+
+
+@app.route("/book/<int:vehicle_id>", methods=["GET", "POST"])
+@login_required
+def book(vehicle_id):
+    vehicle = Vehicle.query.filter_by(id=vehicle_id, active=True).first_or_404()
+    if request.method == "POST":
+        try:
+            start, end = rental_dates(request.form.get("start_date", ""), request.form.get("end_date", ""))
+        except ValueError as exc:
+            flash(str(exc), "danger")
+            return render_template("booking.html", vehicle=vehicle)
+        conflict = Booking.query.filter(
+            Booking.vehicle_id == vehicle.id,
+            Booking.status.in_(["Pending", "Confirmed"]),
+            Booking.start_date < end,
+            Booking.end_date > start
+        ).first()
+        if conflict:
+            flash("This vehicle is already reserved for some of those dates. Please choose another range.", "danger")
+            return render_template("booking.html", vehicle=vehicle)
+        quote = calculate_price(Decimal(vehicle.daily_rate), start, end, vehicle.category)
+        days, rental, deposit = quote.days, quote.base_amount, quote.deposit
+        booking = Booking(
+            booking_code=f"VR{datetime.utcnow():%y%m%d}{os.urandom(2).hex().upper()}",
+            user_id=session["user_id"], vehicle_id=vehicle.id,
+            start_date=start, end_date=end, days=days,
+            rental_total=rental, deposit=deposit, total_amount=rental + deposit,
+            status="Pending", payment_status="Unpaid"
+        )
+        db.session.add(booking)
+        db.session.commit()
+        return redirect(url_for("payment", booking_id=booking.id))
+    return render_template("booking.html", vehicle=vehicle)
+
+
+@app.route("/payment/<int:booking_id>", methods=["GET", "POST"])
+@login_required
+def payment(booking_id):
+    booking = Booking.query.filter_by(id=booking_id, user_id=session["user_id"]).first_or_404()
+    if request.method == "POST":
+        if booking.payment_status == "Paid":
+            return redirect(url_for("booking_detail", booking_id=booking.id))
+        # Demo-only payment simulation. No card details are stored or transmitted.
+        booking.payment_status = "Paid"
+        booking.payment_method = "Demo card"
+        booking.status = "Confirmed"
+        db.session.commit()
+        flash("Demo payment successful. Your booking is confirmed.", "success")
+        return redirect(url_for("booking_detail", booking_id=booking.id))
+    return render_template("payment.html", booking=booking)
+
+
+@app.route("/my-bookings")
+@login_required
+def my_bookings():
+    items = Booking.query.filter_by(user_id=session["user_id"]).order_by(Booking.created_at.desc()).all()
+    return render_template("my_bookings.html", bookings=items)
+
+
+@app.route("/booking/<int:booking_id>")
+@login_required
+def booking_detail(booking_id):
+    booking = Booking.query.filter_by(id=booking_id, user_id=session["user_id"]).first_or_404()
+    return render_template("booking_detail.html", booking=booking)
+
+
+@app.route("/booking/<int:booking_id>/cancel", methods=["POST"])
+@login_required
+def cancel_booking(booking_id):
+    booking = Booking.query.filter_by(id=booking_id, user_id=session["user_id"]).first_or_404()
+    if booking.status in ("Pending", "Confirmed") and booking.start_date > date.today():
+        booking.status = "Cancelled"
+        booking.payment_status = "Refund simulated" if booking.payment_status == "Paid" else "Unpaid"
+        db.session.commit()
+        flash("Booking cancelled. Any demo refund is recorded as simulated only.", "success")
+    else:
+        flash("This booking can no longer be cancelled online.", "warning")
+    return redirect(url_for("my_bookings"))
