@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}Manage bookings — Velora{% endblock %}
+{% block content %}
+<section class="page-hero compact"><div class="eyebrow">ADMIN / RESERVATIONS</div><h1>All <em>bookings.</em></h1><p>Review reservations and update their progress.</p></section>
+<section class="section admin-section"><div class="panel table-panel"><div class="table-scroll"><table><thead><tr><th>Booking</th><th>Customer</th><th>Vehicle</th><th>Dates</th><th>Payment</th><th>Status</th><th>Update</th></tr></thead><tbody>{% for b in bookings %}<tr><td>{{ b.booking_code }}</td><td>{{ b.customer.name }}</td><td>{{ b.vehicle.name }}</td><td>{{ b.start_date.strftime('%d %b') }} – {{ b.end_date.strftime('%d %b') }}</td><td>{{ b.payment_status }}</td><td><span class="status status-{{ b.status|lower }}">{{ b.status }}</span></td><td><form class="inline-form" method="post" action="{{ url_for('admin_booking_status', booking_id=b.id) }}"><select name="status">{% for s in ['Pending','Confirmed','Completed','Cancelled'] %}<option {% if b.status==s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select><button class="btn btn-small btn-outline">Save</button></form></td></tr>{% else %}<tr><td colspan="7">No bookings yet.</td></tr>{% endfor %}</tbody></table></div></div></section>
+{% endblock %}
