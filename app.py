@@ -62,3 +62,30 @@ class Booking(db.Model):
     payment_method = db.Column(db.String(30), default="Simulated card")
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     vehicle = db.relationship("Vehicle")
+
+
+def login_required(fn):
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        if not session.get("user_id"):
+            flash("Please log in to continue.", "warning")
+            return redirect(url_for("login", next=request.path))
+        return fn(*args, **kwargs)
+    return wrapper
+
+
+def admin_required(fn):
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        if not session.get("user_id"):
+            flash("Please log in as an administrator.", "warning")
+            return redirect(url_for("login"))
+        if session.get("role") != "admin":
+            abort(403)
+        return fn(*args, **kwargs)
+    return wrapper
+
+
+@app.context_processor
+def inject_today():
+    return {"today": date.today().isoformat(), "today_date": date.today()}
