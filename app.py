@@ -239,3 +239,109 @@ def cancel_booking(booking_id):
     else:
         flash("This booking can no longer be cancelled online.", "warning")
     return redirect(url_for("my_bookings"))
+
+
+@app.route("/admin")
+@admin_required
+def admin_dashboard():
+    total_vehicles = Vehicle.query.count()
+    total_users = User.query.filter_by(role="customer").count()
+    bookings = Booking.query.order_by(Booking.created_at.desc()).limit(8).all()
+    total_bookings = Booking.query.count()
+    revenue = db.session.query(db.func.coalesce(db.func.sum(Booking.rental_total), 0)).filter_by(payment_status="Paid").scalar()
+    return render_template("admin.html", total_vehicles=total_vehicles, total_users=total_users,
+                           total_bookings=total_bookings, revenue=revenue, bookings=bookings)
+
+
+@app.route("/admin/vehicles", methods=["GET", "POST"])
+@admin_required
+def admin_vehicles():
+    if request.method == "POST":
+        try:
+            vehicle = Vehicle(
+                name=request.form["name"].strip(), brand=request.form["brand"].strip(),
+                category=request.form["category"], description=request.form.get("description", "").strip(),
+                image_url=request.form.get("image_url", "").strip(),
+                fuel=request.form.get("fuel", "Petrol"), transmission=request.form.get("transmission", "Manual"),
+                seats=int(request.form.get("seats", 2)), daily_rate=Decimal(request.form["daily_rate"]),
+                active=True
+            )
+            if vehicle.daily_rate <= 0:
+                raise ValueError()
+            db.session.add(vehicle)
+            db.session.commit()
+            flash("Vehicle added successfully.", "success")
+        except (ValueError, KeyError):
+            db.session.rollback()
+            flash("Please enter valid vehicle details and a positive daily rate.", "danger")
+        return redirect(url_for("admin_vehicles"))
+    items = Vehicle.query.order_by(Vehicle.id.desc()).all()
+    return render_template("admin_vehicles.html", vehicles=items)
+
+
+@app.route("/admin/vehicle/<int:vehicle_id>/toggle", methods=["POST"])
+@admin_required
+def toggle_vehicle(vehicle_id):
+    vehicle = Vehicle.query.get_or_404(vehicle_id)
+    vehicle.active = not vehicle.active
+    db.session.commit()
+    flash("Vehicle availability updated.", "success")
+    return redirect(url_for("admin_vehicles"))
+
+
+@app.route("/admin/bookings")
+@admin_required
+def admin_bookings():
+    items = Booking.query.order_by(Booking.created_at.desc()).all()
+    return render_template("admin_bookings.html", bookings=items)
+
+
+@app.route("/admin/booking/<int:booking_id>/status", methods=["POST"])
+@admin_required
+def admin_booking_status(booking_id):
+    booking = Booking.query.get_or_404(booking_id)
+    status = request.form.get("status")
+    if status in ("Pending", "Confirmed", "Cancelled", "Completed"):
+        booking.status = status
+        db.session.commit()
+        flash("Booking status updated.", "success")
+    return redirect(url_for("admin_bookings"))
+
+
+@app.cli.command("init-db")
+def init_db():
+    """Create tables and insert demo data plus a default admin."""
+    db.create_all()
+    if not User.query.filter_by(email="admin@velora.com").first():
+        admin = User(name="Velora Admin", email="admin@velora.com", phone="9999999999",
+                     password_hash=generate_password_hash("Admin@123"), role="admin")
+        db.session.add(admin)
+    if Vehicle.query.count() == 0:
+        sample = [
+            ("Hyundai Creta", "Hyundai", "Car", "Comfortable premium SUV for city drives and weekend trips.", "https://images.unsplash.com/photo-1606152421802-db97b9c7a11b?auto=format&fit=crop&w=1200&q=85", "Petrol", "Automatic", 5, 2200),
+            ("Kia Seltos", "Kia", "Car", "Feature-rich SUV with a refined cabin and confident road presence.", "https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?auto=format&fit=crop&w=1200&q=85", "Diesel", "Automatic", 5, 2400),
+            ("Maruti Swift", "Maruti Suzuki", "Car", "Compact hatchback, ideal for everyday city travel.", "https://images.unsplash.com/photo-1494976388531-d1058494cdd8?auto=format&fit=crop&w=1200&q=85", "Petrol", "Manual", 5, 1400),
+            ("Royal Enfield Classic 350", "Royal Enfield", "Bike", "Classic roadster for relaxed rides and touring.", "https://images.unsplash.com/photo-1558981806-ec527fa84c39?auto=format&fit=crop&w=1200&q=85", "Petrol", "Manual", 2, 900),
+            ("KTM Duke 200", "KTM", "Bike", "Agile street motorcycle with a sporty riding position.", "https://images.unsplash.com/photo-1558981403-c5f9899a28bc?auto=format&fit=crop&w=1200&q=85", "Petrol", "Manual", 2, 1100),
+            ("Honda Activa 6G", "Honda", "Bike", "Easy-to-ride scooter for convenient local commutes.", "https://images.unsplash.com/photo-1558981806-ec527fa84c39?auto=format&fit=crop&w=1200&q=85", "Petrol", "Automatic", 2, 500),
+        ]
+        for name, brand, category, desc, img, fuel, trans, seats, rate in sample:
+            db.session.add(Vehicle(name=name, brand=brand, category=category, description=desc,
+                                   image_url=img, fuel=fuel, transmission=trans, seats=seats,
+                                   daily_rate=Decimal(str(rate)), active=True))
+    db.session.commit()
+    print("Database initialized. Admin login: admin@velora.com / Admin@123")
+
+
+@app.errorhandler(403)
+def forbidden(_):
+    return render_template("error.html", code=403, message="You do not have permission to access this page."), 403
+
+
+@app.errorhandler(404)
+def not_found(_):
+    return render_template("error.html", code=404, message="The page or item you requested was not found."), 404
+
+
+if __name__ == "__main__":
+    app.run(debug=True)
