@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ vehicle.name }} — Velora{% endblock %}
+{% block content %}
+<section class="detail-wrap">
+  <a class="back-link" href="{{ url_for('vehicles') }}">← Back to fleet</a>
+  <div class="detail-grid">
+    <div class="detail-image"><img src="{{ vehicle.image_url or '' }}" alt="{{ vehicle.name }}" onerror="this.src='https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=1200&q=80'"><span class="category-pill">{{ vehicle.category }}</span></div>
+    <div class="detail-copy"><div class="eyebrow">{{ vehicle.brand }} · VELORA FLEET</div><h1>{{ vehicle.name }}</h1><p>{{ vehicle.description or 'A dependable ride for your next journey.' }}</p><div class="detail-rate">₹{{ '%.0f'|format(vehicle.daily_rate) }} <small>/ day</small></div><div class="spec-grid"><div><small>FUEL</small><b>{{ vehicle.fuel or '—' }}</b></div><div><small>TRANSMISSION</small><b>{{ vehicle.transmission or '—' }}</b></div><div><small>SEATS</small><b>{{ vehicle.seats }}</b></div><div><small>TYPE</small><b>{{ vehicle.category }}</b></div></div><a class="btn btn-primary btn-wide" href="{{ url_for('book', vehicle_id=vehicle.id) }}">Book this vehicle ↗</a><small class="fine-print">A refundable security deposit is included in the checkout estimate.</small></div>
+  </div>
+</section>
+{% endblock %}
